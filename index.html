@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TradeLog — Personal Trading Journal</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg1: #ffffff;
+    --bg2: #f5f5f4;
+    --bg3: #ececea;
+    --txt1: #1a1a1a;
+    --txt2: #6b6b6b;
+    --brd: rgba(0,0,0,0.1);
+    --brd2: rgba(0,0,0,0.2);
+    --accent: #1a1a1a;
+    --pos: #3B6D11;
+    --neg: #A32D2D;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --mono: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+  }
+  body.dark {
+    --bg1: #111213;
+    --bg2: #1a1b1d;
+    --bg3: #222426;
+    --txt1: #e8e8e8;
+    --txt2: #888888;
+    --brd: rgba(255,255,255,0.1);
+    --brd2: rgba(255,255,255,0.18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font);
+    background: var(--bg2);
+    color: var(--txt1);
+    min-height: 100vh;
+    transition: background 0.2s, color 0.2s;
+  }
+
+  /* ── Layout ── */
+  .wrapper { max-width: 1200px; margin: 0 auto; padding: 24px 20px 60px; }
+  .top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .brand h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+  .brand p  { font-size: 12px; color: var(--txt2); margin-top: 2px; }
+  .top-actions { display: flex; gap: 8px; align-items: center; }
+
+  /* ── Buttons ── */
+  .btn { border: none; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: var(--font); transition: opacity 0.15s, background 0.15s; }
+  .btn-primary { background: var(--txt1); color: var(--bg1); }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-outline { background: transparent; border: 0.5px solid var(--brd2); color: var(--txt1); }
+  .btn-outline:hover { background: var(--bg3); }
+  .btn-ghost { background: transparent; border: 0.5px solid var(--brd2); color: var(--txt2); border-radius: 20px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: var(--font); transition: background 0.15s; }
+  .btn-ghost:hover { background: var(--bg3); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; border-bottom: 0.5px solid var(--brd); margin-bottom: 20px; }
+  .tab-btn { padding: 9px 18px; font-size: 13px; font-weight: 500; cursor: pointer; background: none; border: none; color: var(--txt2); border-bottom: 2px solid transparent; margin-bottom: -0.5px; font-family: var(--font); transition: color 0.15s; }
+  .tab-btn:hover:not(.active) { color: var(--txt1); }
+  .tab-btn.active { color: var(--txt1); border-bottom-color: var(--txt1); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Filter bar ── */
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--bg1); border: 0.5px solid var(--brd); border-radius: 10px; padding: 10px 14px; margin-bottom: 20px; }
+  .filter-group { display: flex; align-items: center; gap: 5px; }
+  .filter-label { font-size: 10px; font-weight: 600; color: var(--txt2); letter-spacing: 0.06em; text-transform: uppercase; }
+  .filter-sep { width: 0.5px; height: 20px; background: var(--brd); margin: 0 4px; }
+  .filter-bar select,
+  .filter-bar input[type="date"],
+  .filter-bar input[type="text"] {
+    padding: 5px 8px; font-size: 12px; border: 0.5px solid var(--brd2);
+    border-radius: 7px; background: var(--bg2); color: var(--txt1);
+    font-family: var(--font); height: 30px; outline: none;
+  }
+  .filter-bar input[type="text"] { width: 90px; }
+  .filter-bar select:focus, .filter-bar input:focus { border-color: var(--txt2); }
+  .filter-count { font-size: 11px; color: var(--txt2); padding: 3px 9px; background: var(--bg2); border-radius: 999px; border: 0.5px solid var(--brd); white-space: nowrap; }
+  .reset-link { font-size: 12px; color: var(--txt2); cursor: pointer; background: none; border: none; font-family: var(--font); padding: 0 2px; text-decoration: underline; text-underline-offset: 2px; }
+  .reset-link:hover { color: var(--txt1); }
+
+  /* ── Metric cards ── */
+  .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .metric-card { background: var(--bg1); border: 0.5px solid var(--brd); border-radius: 10px; padding: 14px 16px; }
+  .metric-label { font-size: 10px; font-weight: 600; color: var(--txt2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .metric-value { font-size: 22px; font-weight: 600; font-family: var(--mono); letter-spacing: -0.5px; }
+  .metric-sub { font-size: 11px; color: var(--txt2); margin-top: 4px; }
+  .pos { color: var(--pos); }
+  .neg { color: var(--neg); }
+
+  /* ── Cards ── */
+  .card { background: var(--bg1); border: 0.5px solid var(--brd); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+  .card-title { font-size: 11px; font-weight: 600; color: var(--txt2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px; }
+
+  /* ── Grid layouts ── */
+  .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-3   { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-2   { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-ratio { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin-bottom: 20px; }
+
+  /* ── Table ── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; font-size: 10px; font-weight: 600; color: var(--txt2); padding: 8px 12px; border-bottom: 0.5px solid var(--brd); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; cursor: pointer; user-select: none; }
+  th:hover { color: var(--txt1); }
+  td { padding: 9px 12px; border-bottom: 0.5px solid var(--brd); color: var(--txt1); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg2); }
+  .empty-state { text-align: center; padding: 2.5rem; color: var(--txt2); font-size: 13px; }
+
+  /* ── Badges ── */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 600; letter-spacing: 0.02em; }
+  .badge-stock  { background: #E6F1FB; color: #185FA5; }
+  .badge-crypto { background: #EEEDFE; color: #534AB7; }
+  .badge-forex  { background: #FAEEDA; color: #854F0B; }
+  .badge-long   { background: #EAF3DE; color: #3B6D11; }
+  .badge-short  { background: #FCEBEB; color: #A32D2D; }
+  .pnl-pos { color: var(--pos); font-family: var(--mono); font-weight: 600; }
+  .pnl-neg { color: var(--neg); font-family: var(--mono); font-weight: 600; }
+  .mono    { font-family: var(--mono); font-size: 11px; }
+
+  /* ── Progress bar ── */
+  .perf-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 12px; }
+  .perf-label { min-width: 52px; color: var(--txt2); font-size: 11px; }
+  .perf-bar-bg { flex: 1; height: 6px; background: var(--bg3); border-radius: 999px; overflow: hidden; }
+  .perf-bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s; }
+  .perf-val { min-width: 36px; text-align: right; font-family: var(--mono); font-size: 11px; color: var(--txt1); }
+
+  /* ── Streak ── */
+  .streak-bar { display: flex; gap: 4px; flex-wrap: wrap; }
+  .streak-dot { width: 15px; height: 15px; border-radius: 3px; cursor: default; }
+  .streak-legend { display: flex; gap: 16px; margin-top: 10px; font-size: 11px; color: var(--txt2); }
+  .streak-legend span { display: flex; align-items: center; gap: 5px; }
+  .dot-sample { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+
+  /* ── Journal ── */
+  .journal-entry { border: 0.5px solid var(--brd); border-radius: 10px; padding: 14px; margin-bottom: 10px; }
+  .journal-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .journal-sym { font-weight: 600; font-size: 14px; }
+  .journal-date { font-size: 11px; color: var(--txt2); margin-left: auto; }
+  .journal-note { font-size: 13px; color: var(--txt2); line-height: 1.65; }
+  .tag-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 11px; border: 0.5px solid var(--brd2); color: var(--txt2); background: var(--bg2); cursor: pointer; font-family: var(--font); transition: all 0.15s; }
+  .tag.active { background: var(--txt1); color: var(--bg1); border-color: var(--txt1); }
+  .tag:hover:not(.active) { color: var(--txt1); border-color: var(--txt1); }
+
+  /* ── Header row ── */
+  .header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+  .section-title { font-size: 14px; font-weight: 600; }
+  .sort-sel { padding: 5px 9px; font-size: 12px; border: 0.5px solid var(--brd2); border-radius: 7px; background: var(--bg2); color: var(--txt1); font-family: var(--font); height: 30px; outline: none; }
+
+  /* ── Modal ── */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 20px; }
+  .modal-box { background: var(--bg1); border: 0.5px solid var(--brd2); border-radius: 14px; padding: 24px; width: 480px; max-width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 24px 60px rgba(0,0,0,0.2); }
+  .modal-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-field { display: flex; flex-direction: column; gap: 5px; }
+  .form-field.full { grid-column: 1 / -1; }
+  .form-label { font-size: 10px; font-weight: 600; color: var(--txt2); text-transform: uppercase; letter-spacing: 0.06em; }
+  .form-input { padding: 8px 10px; font-size: 13px; border: 0.5px solid var(--brd2); border-radius: 8px; background: var(--bg2); color: var(--txt1); font-family: var(--font); outline: none; width: 100%; }
+  .form-input:focus { border-color: var(--txt2); }
+  textarea.form-input { resize: vertical; min-height: 64px; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 16px; justify-content: flex-end; }
+
+  /* ── CSV modal ── */
+  .csv-hint { font-size: 12px; color: var(--txt2); line-height: 1.65; margin-bottom: 10px; }
+  .csv-hint code { font-family: var(--mono); font-size: 11px; background: var(--bg2); padding: 1px 4px; border-radius: 4px; }
+  .csv-area { width: 100%; font-family: var(--mono); font-size: 11px; padding: 10px 12px; border: 0.5px solid var(--brd2); border-radius: 8px; background: var(--bg2); color: var(--txt1); min-height: 130px; resize: vertical; outline: none; line-height: 1.6; }
+  .csv-preview-wrap { overflow-x: auto; margin-top: 12px; max-height: 180px; overflow-y: auto; border: 0.5px solid var(--brd); border-radius: 8px; }
+  .csv-table { width: 100%; font-size: 11px; border-collapse: collapse; }
+  .csv-table th, .csv-table td { padding: 5px 10px; border-bottom: 0.5px solid var(--brd); white-space: nowrap; }
+  .csv-table th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--txt2); background: var(--bg2); }
+  .status-ok  { font-size: 12px; margin-top: 8px; padding: 7px 12px; border-radius: 7px; background: #EAF3DE; color: #3B6D11; }
+  .status-err { font-size: 12px; margin-top: 8px; padding: 7px 12px; border-radius: 7px; background: #FCEBEB; color: #A32D2D; }
+
+  /* ── Responsive ── */
+  @media (max-width: 700px) {
+    .metric-grid { grid-template-columns: 1fr 1fr; }
+    .grid-2-1, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    .grid-ratio { grid-template-columns: 1fr 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+    .form-field.full { grid-column: 1; }
+  }
+  @media (max-width: 480px) {
+    .metric-grid { grid-template-columns: 1fr 1fr; }
+    .grid-ratio { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <!-- TOP BAR -->
+  <div class="top-bar">
+    <div class="brand">
+      <h1>TradeLog</h1>
+      <p>Personal trading journal &nbsp;·&nbsp; Stocks · Forex · Crypto</p>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-outline btn-sm" onclick="openCSV()">⬆ Import CSV</button>
+      <button class="btn-ghost" onclick="toggleDark()" id="darkBtn">☀ Light mode</button>
+      <button class="btn btn-primary" onclick="openModal()">+ Add trade</button>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('dashboard')">Dashboard</button>
+    <button class="tab-btn" onclick="switchTab('trades')">Trade log</button>
+    <button class="tab-btn" onclick="switchTab('stats')">Analytics</button>
+    <button class="tab-btn" onclick="switchTab('journal')">Journal</button>
+  </div>
+
+  <!-- FILTER BAR -->
+  <div class="filter-bar">
+    <div class="filter-group">
+      <span class="filter-label">From</span>
+      <input type="date" id="ff-from" onchange="applyFilters()">
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">To</span>
+      <input type="date" id="ff-to" onchange="applyFilters()">
+    </div>
+    <div class="filter-sep"></div>
+    <div class="filter-group">
+      <span class="filter-label">Type</span>
+      <select id="ff-type" onchange="applyFilters()">
+        <option value="">All</option>
+        <option>Stock</option><option>Crypto</option><option>Forex</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Direction</span>
+      <select id="ff-dir" onchange="applyFilters()">
+        <option value="">All</option><option>Long</option><option>Short</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Outcome</span>
+      <select id="ff-out" onchange="applyFilters()">
+        <option value="">All</option>
+        <option value="win">Wins only</option>
+        <option value="loss">Losses only</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Min P&amp;L</span>
+      <input type="text" id="ff-min" placeholder="-∞" style="width:70px;" oninput="applyFilters()">
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Symbol</span>
+      <input type="text" id="ff-sym" placeholder="Search…" oninput="applyFilters()">
+    </div>
+    <div class="filter-sep"></div>
+    <button class="reset-link" onclick="resetFilters()">Reset</button>
+    <span class="filter-count" id="fCount">16 trades</span>
+  </div>
+
+  <!-- ═══════════════════ DASHBOARD ═══════════════════ -->
+  <div id="tab-dashboard" class="tab-panel active">
+
+    <div class="metric-grid" id="metricGrid"></div>
+
+    <div class="grid-2-1">
+      <div class="card">
+        <div class="card-title">Equity curve</div>
+        <div style="position:relative;height:220px;"><canvas id="eqChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Win / loss</div>
+        <div style="position:relative;height:160px;margin-bottom:10px;"><canvas id="wlChart"></canvas></div>
+        <div id="wlLeg" style="display:flex;gap:16px;font-size:11px;color:var(--txt2);justify-content:center;"></div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-title">P&amp;L by asset class</div>
+        <div style="position:relative;height:170px;"><canvas id="assetChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Monthly P&amp;L</div>
+        <div style="position:relative;height:170px;"><canvas id="monthChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Win rate by type</div>
+        <div id="wrRows" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═══════════════════ TRADE LOG ═══════════════════ -->
+  <div id="tab-trades" class="tab-panel">
+    <div class="header-row">
+      <span class="section-title" id="tradeCount">All trades</span>
+      <div style="display:flex;gap:8px;">
+        <select class="sort-sel" id="sortCol" onchange="renderTable()">
+          <option value="date">Sort: Date</option>
+          <option value="pnl">Sort: P&amp;L</option>
+          <option value="symbol">Sort: Symbol</option>
+        </select>
+        <select class="sort-sel" id="sortDir" onchange="renderTable()">
+          <option value="desc">Desc</option>
+          <option value="asc">Asc</option>
+        </select>
+      </div>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th onclick="colSort('date')">Date <span id="sort-date">↕</span></th>
+              <th onclick="colSort('symbol')">Symbol <span id="sort-symbol">↕</span></th>
+              <th>Type</th>
+              <th>Direction</th>
+              <th>Entry</th>
+              <th>Exit</th>
+              <th>Size</th>
+              <th onclick="colSort('pnl')">P&amp;L <span id="sort-pnl">↕</span></th>
+              <th>R:R</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="tradeBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════ ANALYTICS ═══════════════════ -->
+  <div id="tab-stats" class="tab-panel">
+
+    <div class="grid-ratio" id="ratioGrid"></div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Drawdown from peak</div>
+        <div style="position:relative;height:190px;"><canvas id="ddChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">P&amp;L distribution</div>
+        <div style="position:relative;height:190px;"><canvas id="distChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Recent streak — last 20 trades</div>
+      <div class="streak-bar" id="streakBar" style="margin-top:8px;"></div>
+      <div class="streak-legend">
+        <span><span class="dot-sample" style="background:#639922;"></span>Win</span>
+        <span><span class="dot-sample" style="background:#E24B4A;"></span>Loss</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═══════════════════ JOURNAL ═══════════════════ -->
+  <div id="tab-journal" class="tab-panel">
+    <div class="header-row">
+      <span class="section-title">Trade journal</span>
+      <div class="tag-row" id="jTags"></div>
+    </div>
+    <div id="jEntries"></div>
+  </div>
+
+</div><!-- /wrapper -->
+
+<!-- ═══ ADD TRADE MODAL ═══ -->
+<div id="modal" style="display:none;" class="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-title">Log a trade</div>
+    <div class="form-grid">
+      <div class="form-field">
+        <label class="form-label">Date</label>
+        <input class="form-input" type="date" id="m-date">
+      </div>
+      <div class="form-field">
+        <label class="form-label">Symbol</label>
+        <input class="form-input" type="text" id="m-sym" placeholder="AAPL, BTC/USD…">
+      </div>
+      <div class="form-field">
+        <label class="form-label">Asset type</label>
+        <select class="form-input" id="m-type">
+          <option>Stock</option><option>Crypto</option><option>Forex</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label class="form-label">Direction</label>
+        <select class="form-input" id="m-dir">
+          <option>Long</option><option>Short</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label class="form-label">Entry price</label>
+        <input class="form-input" type="number" id="m-entry" step="0.0001" placeholder="0.00">
+      </div>
+      <div class="form-field">
+        <label class="form-label">Exit price</label>
+        <input class="form-input" type="number" id="m-exit" step="0.0001" placeholder="0.00">
+      </div>
+      <div class="form-field">
+        <label class="form-label">Size / qty</label>
+        <input class="form-input" type="number" id="m-size" placeholder="100">
+      </div>
+      <div class="form-field">
+        <label class="form-label">P&amp;L ($) — auto or override</label>
+        <input class="form-input" type="number" id="m-pnl" placeholder="auto-calculated">
+      </div>
+      <div class="form-field full">
+        <label class="form-label">Journal notes</label>
+        <textarea class="form-input" id="m-notes" placeholder="Setup rationale, execution notes, lessons learned…"></textarea>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline btn-sm" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary btn-sm" onclick="saveTrade()">Save trade</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CSV IMPORT MODAL ═══ -->
+<div id="csvModal" style="display:none;" class="modal-overlay">
+  <div class="modal-box" style="width:580px;">
+    <div class="modal-title">Import from CSV</div>
+    <div class="csv-hint">
+      Upload a <code>.csv</code> file from your broker, or paste CSV text below.<br>
+      First row must be headers. Recognised columns (any order, case-insensitive):
+      <code>date</code>, <code>symbol</code>, <code>type</code>, <code>direction</code>,
+      <code>entry</code>, <code>exit</code>, <code>size</code>, <code>pnl</code>, <code>notes</code>.
+    </div>
+
+    <!-- File picker -->
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+      <label for="csvFileInput" class="btn btn-outline btn-sm" style="cursor:pointer;display:inline-block;">
+        📂 Browse file…
+      </label>
+      <input type="file" id="csvFileInput" accept=".csv,.tsv,.txt" style="display:none;" onchange="handleFileUpload(event)">
+      <span id="fileName" style="font-size:12px;color:var(--txt2);">No file chosen</span>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+      <div style="flex:1;height:0.5px;background:var(--brd);"></div>
+      <span style="font-size:11px;color:var(--txt2);">or paste text</span>
+      <div style="flex:1;height:0.5px;background:var(--brd);"></div>
+    </div>
+
+    <textarea class="csv-area" id="csvInput" oninput="previewCSV()"
+      placeholder="Date,Symbol,Type,Direction,Entry,Exit,Size,PnL,Notes&#10;2024-12-01,AAPL,Stock,Long,150,158,50,400,Earnings breakout&#10;2024-12-05,BTC/USD,Crypto,Long,95000,102000,0.2,1400,Momentum trade"></textarea>
+
+    <div id="csvPreview"></div>
+    <div id="csvStatus"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline btn-sm" onclick="closeCSV()">Cancel</button>
+      <button class="btn btn-primary btn-sm" id="importBtn" onclick="importCSV()" style="display:none;">Import trades</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════
+//  DATA
+// ═══════════════════════════════════
+let trades = [
+  {date:'2024-10-02',symbol:'AAPL',   type:'Stock', dir:'Long', entry:172.5,   exit:178.2,   size:50,    pnl:285,  notes:'Earnings breakout play. Good entry but held too long near resistance.'},
+  {date:'2024-10-07',symbol:'BTC/USD',type:'Crypto',dir:'Long', entry:67200,   exit:71500,   size:0.5,   pnl:2150, notes:'Momentum trade. Clear breakout above 67k resistance. Textbook hold.'},
+  {date:'2024-10-12',symbol:'EUR/USD',type:'Forex', dir:'Short',entry:1.0820,  exit:1.0780,  size:10000, pnl:40,   notes:''},
+  {date:'2024-10-18',symbol:'TSLA',   type:'Stock', dir:'Short',entry:240,     exit:252,     size:20,    pnl:-240, notes:'Went against me. Respected stop. Lesson: avoid shorting into earnings.'},
+  {date:'2024-10-25',symbol:'ETH/USD',type:'Crypto',dir:'Long', entry:3100,    exit:2980,    size:1,     pnl:-120, notes:'Macro headwinds. Should have waited for confirmation before entry.'},
+  {date:'2024-11-01',symbol:'GBP/USD',type:'Forex', dir:'Long', entry:1.2540,  exit:1.2610,  size:10000, pnl:70,   notes:'Clean trend follow off a daily level. Good R:R setup.'},
+  {date:'2024-11-08',symbol:'NVDA',   type:'Stock', dir:'Long', entry:490,     exit:520,     size:30,    pnl:900,  notes:'AI sector momentum. Perfect breakout entry on high volume.'},
+  {date:'2024-11-14',symbol:'SOL/USD',type:'Crypto',dir:'Long', entry:195,     exit:215,     size:5,     pnl:100,  notes:''},
+  {date:'2024-11-20',symbol:'USD/JPY',type:'Forex', dir:'Short',entry:149.5,   exit:148.2,   size:10000, pnl:130,  notes:'BoJ rate policy hints. Solid fundamentals-driven trade.'},
+  {date:'2024-11-26',symbol:'MSFT',   type:'Stock', dir:'Long', entry:415,     exit:408,     size:15,    pnl:-105, notes:'Failed breakout. Stop hit cleanly. No hesitation on exit.'},
+  {date:'2024-12-03',symbol:'BTC/USD',type:'Crypto',dir:'Long', entry:96000,   exit:103000,  size:0.3,   pnl:2100, notes:'Bull run continuation. Held through short-term volatility.'},
+  {date:'2024-12-10',symbol:'AMZN',   type:'Stock', dir:'Long', entry:208,     exit:218,     size:20,    pnl:200,  notes:'Holiday retail seasonality play. Solid follow-through.'},
+  {date:'2024-12-15',symbol:'AUD/USD',type:'Forex', dir:'Short',entry:0.6480,  exit:0.6420,  size:15000, pnl:90,   notes:''},
+  {date:'2024-12-20',symbol:'XRP/USD',type:'Crypto',dir:'Long', entry:0.52,    exit:0.61,    size:500,   pnl:45,   notes:'Breakout from multi-month consolidation range.'},
+  {date:'2025-01-06',symbol:'SPY',    type:'Stock', dir:'Long', entry:480,     exit:492,     size:10,    pnl:120,  notes:'New year momentum. Clean trend continuation trade.'},
+  {date:'2025-01-14',symbol:'EUR/GBP',type:'Forex', dir:'Long', entry:0.8540,  exit:0.8510,  size:10000, pnl:-30,  notes:'Small loss. Stop respected with discipline.'},
+];
+
+let filtered = [...trades];
+let charts   = {};
+let isDark   = false;
+let jFilter  = '';
+let csvRows  = [], csvHeaders = [];
+
+// ═══════════════════════════════════
+//  THEME
+// ═══════════════════════════════════
+function toggleDark() {
+  isDark = !isDark;
+  document.body.classList.toggle('dark', isDark);
+  document.getElementById('darkBtn').textContent = isDark ? '☾ Dark mode' : '☀ Light mode';
+  buildCharts();
+}
+
+function cc() {
+  return isDark
+    ? { grid:'rgba(255,255,255,0.07)', tick:'#666', green:'#5aA02f', red:'#d04545',
+        gFill:'rgba(90,160,47,0.12)',  rFill:'rgba(208,69,69,0.12)' }
+    : { grid:'rgba(0,0,0,0.05)',       tick:'#999', green:'#3B6D11', red:'#A32D2D',
+        gFill:'rgba(59,109,17,0.08)',  rFill:'rgba(163,45,45,0.08)' };
+}
+
+// ═══════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════
+const $ = id => document.getElementById(id);
+const fmtAbs  = n => '$' + Math.abs(Math.round(n)).toLocaleString();
+const fmtPnl  = n => (n >= 0 ? '+' : '-') + fmtAbs(n);
+const fmtSign = n => (n >= 0 ? '+' : '') + fmtPnl(n).slice(1);
+
+function getStats(data) {
+  if (!data.length) return { total:0, wins:0, losses:0, winRate:0, avgWin:0, avgLoss:0, rr:0, best:0, worst:0 };
+  const total = data.reduce((a,t) => a + t.pnl, 0);
+  const W = data.filter(t => t.pnl > 0);
+  const L = data.filter(t => t.pnl <= 0);
+  const avgWin  = W.length ? W.reduce((a,t) => a + t.pnl, 0) / W.length : 0;
+  const avgLoss = L.length ? L.reduce((a,t) => a + t.pnl, 0) / L.length : 0;
+  return {
+    total, wins: W.length, losses: L.length,
+    winRate: W.length / data.length * 100,
+    avgWin, avgLoss,
+    rr: avgLoss ? Math.abs(avgWin / avgLoss) : 0,
+    best:  data.length ? Math.max(...data.map(t => t.pnl)) : 0,
+    worst: data.length ? Math.min(...data.map(t => t.pnl)) : 0,
+  };
+}
+
+// ═══════════════════════════════════
+//  FILTERS
+// ═══════════════════════════════════
+function applyFilters() {
+  const from   = $('ff-from').value;
+  const to     = $('ff-to').value;
+  const type   = $('ff-type').value;
+  const dir    = $('ff-dir').value;
+  const out    = $('ff-out').value;
+  const minp   = parseFloat($('ff-min').value);
+  const sym    = $('ff-sym').value.trim().toUpperCase();
+
+  filtered = trades.filter(t => {
+    if (from && t.date < from) return false;
+    if (to   && t.date > to)   return false;
+    if (type && t.type !== type) return false;
+    if (dir  && t.dir  !== dir)  return false;
+    if (out === 'win'  && t.pnl <= 0) return false;
+    if (out === 'loss' && t.pnl > 0)  return false;
+    if (!isNaN(minp)   && t.pnl < minp) return false;
+    if (sym && !t.symbol.includes(sym)) return false;
+    return true;
+  });
+
+  $('fCount').textContent = filtered.length + ' trade' + (filtered.length !== 1 ? 's' : '');
+  renderAll();
+}
+
+function resetFilters() {
+  ['ff-from','ff-to','ff-min','ff-sym'].forEach(id => $(id).value = '');
+  ['ff-type','ff-dir','ff-out'].forEach(id => $(id).value = '');
+  applyFilters();
+}
+
+// ═══════════════════════════════════
+//  RENDER — METRICS
+// ═══════════════════════════════════
+function renderMetrics() {
+  const s = getStats(filtered);
+  $('metricGrid').innerHTML = [
+    { label:'Total P&L',   val: (s.total>=0?'+':'')+fmtAbs(s.total), cls: s.total>=0?'pos':'neg', sub: `${filtered.length} trades` },
+    { label:'Win rate',    val: s.winRate.toFixed(1)+'%', cls: s.winRate>=50?'pos':'neg', sub: `${s.wins}W / ${s.losses}L` },
+    { label:'Profit factor', val: s.avgLoss ? (Math.abs(s.avgWin/s.avgLoss)).toFixed(2) : '—', cls:'', sub:'avg win / avg loss' },
+    { label:'Best trade',  val: filtered.length ? '+'+fmtAbs(s.best) : '—', cls:'pos', sub: 'single trade' },
+  ].map(m => `
+    <div class="metric-card">
+      <div class="metric-label">${m.label}</div>
+      <div class="metric-value ${m.cls}">${m.val}</div>
+      <div class="metric-sub">${m.sub}</div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════
+//  RENDER — TABLE
+// ═══════════════════════════════════
+function colSort(col) {
+  $('sortCol').value = col;
+  const cur = $('sortDir').value;
+  $('sortDir').value = cur === 'desc' ? 'asc' : 'desc';
+  renderTable();
+}
+
+function renderTable() {
+  const col = $('sortCol').value;
+  const dir = $('sortDir').value;
+  ['date','symbol','pnl'].forEach(c => {
+    const el = $('sort-'+c);
+    if (el) el.textContent = col===c ? (dir==='desc'?'↓':'↑') : '↕';
+  });
+  const sorted = [...filtered].sort((a,b) => {
+    if (col === 'pnl') return dir==='desc' ? b.pnl - a.pnl : a.pnl - b.pnl;
+    return dir === 'desc' ? b[col].localeCompare(a[col]) : a[col].localeCompare(b[col]);
+  });
+  $('tradeCount').textContent = `Showing ${sorted.length} of ${trades.length} trades`;
+  $('tradeBody').innerHTML = sorted.length ? sorted.map(t => {
+    const rr = t.pnl > 0 && t.entry && t.exit && t.size
+      ? (Math.abs(t.pnl) / Math.max(0.01, Math.abs((t.entry - t.exit) * t.size))).toFixed(1) + 'R'
+      : '—';
+    return `<tr>
+      <td class="mono">${t.date}</td>
+      <td style="font-weight:600;">${t.symbol}</td>
+      <td><span class="badge badge-${t.type.toLowerCase()}">${t.type}</span></td>
+      <td><span class="badge badge-${t.dir.toLowerCase()}">${t.dir}</span></td>
+      <td class="mono">${t.entry}</td>
+      <td class="mono">${t.exit}</td>
+      <td class="mono">${t.size}</td>
+      <td class="${t.pnl>=0?'pnl-pos':'pnl-neg'}">${fmtPnl(t.pnl)}</td>
+      <td class="mono" style="color:var(--txt2);">${rr}</td>
+      <td style="color:var(--txt2);max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t.notes||'—'}</td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="10" class="empty-state">No trades match current filters.</td></tr>`;
+}
+
+// ═══════════════════════════════════
+//  RENDER — JOURNAL
+// ═══════════════════════════════════
+function renderJournal() {
+  const types = ['Stock','Crypto','Forex'];
+  $('jTags').innerHTML = ['All', ...types].map(tp =>
+    `<button class="tag ${(!jFilter && tp==='All') || jFilter===tp ? 'active' : ''}" onclick="setJF('${tp==='All'?'':tp}')">${tp}</button>`
+  ).join('');
+  const entries = [...filtered]
+    .filter(t => t.notes && (!jFilter || t.type === jFilter))
+    .sort((a,b) => b.date.localeCompare(a.date));
+  $('jEntries').innerHTML = entries.length ? entries.map(t => `
+    <div class="journal-entry">
+      <div class="journal-header">
+        <span class="journal-sym">${t.symbol}</span>
+        <span class="badge badge-${t.type.toLowerCase()}">${t.type}</span>
+        <span class="badge badge-${t.dir.toLowerCase()}">${t.dir}</span>
+        <span class="${t.pnl>=0?'pnl-pos':'pnl-neg'}">${fmtPnl(t.pnl)}</span>
+        <span class="journal-date">${t.date}</span>
+      </div>
+      <div class="journal-note">${t.notes}</div>
+    </div>`).join('')
+  : '<div class="empty-state">No journal notes match current filters.</div>';
+}
+function setJF(tp) { jFilter = tp; renderJournal(); }
+
+// ═══════════════════════════════════
+//  RENDER — STREAK + RATIOS
+// ═══════════════════════════════════
+function renderStreak() {
+  const last20 = [...filtered].sort((a,b) => a.date.localeCompare(b.date)).slice(-20);
+  $('streakBar').innerHTML = last20.map(t =>
+    `<div class="streak-dot" title="${t.symbol} ${fmtPnl(t.pnl)}" style="background:${t.pnl>=0?'#639922':'#E24B4A'};"></div>`
+  ).join('');
+}
+
+function renderRatios() {
+  const s = getStats(filtered);
+  const pf = s.avgLoss ? Math.abs(s.avgWin / s.avgLoss) : 0;
+  $('ratioGrid').innerHTML = [
+    { l:'Avg win',      v: s.wins   ? '+'+fmtAbs(s.avgWin) : '—', c:'pos' },
+    { l:'Avg loss',     v: s.losses ? '-'+fmtAbs(Math.abs(s.avgLoss)) : '—', c:'neg' },
+    { l:'Risk:reward',  v: s.rr.toFixed(2)+'R', c:'' },
+    { l:'Profit factor',v: pf.toFixed(2), c: pf>=1?'pos':'neg' },
+    { l:'Worst trade',  v: filtered.length ? '-'+fmtAbs(Math.abs(s.worst)) : '—', c:'neg' },
+    { l:'Total trades', v: filtered.length, c:'' },
+  ].map(r => `
+    <div class="metric-card">
+      <div class="metric-label">${r.l}</div>
+      <div class="metric-value ${r.c}" style="font-size:18px;">${r.v}</div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════
+//  CHARTS
+// ═══════════════════════════════════
+function destroyChart(k) { if (charts[k]) { charts[k].destroy(); delete charts[k]; } }
+
+function scaleOpts(yFmt) {
+  const c = cc();
+  return {
+    x: { grid:{ color:c.grid }, ticks:{ color:c.tick, font:{size:10}, maxTicksLimit:8, autoSkip:true, maxRotation:35 } },
+    y: { grid:{ color:c.grid }, ticks:{ color:c.tick, font:{size:10}, callback: yFmt } }
+  };
+}
+
+function buildCharts() {
+  const c = cc();
+  const data = [...filtered].sort((a,b) => a.date.localeCompare(b.date));
+  const labs = data.map(t => t.date.slice(5));
+  let cum = 0;
+  const eq = data.map(t => { cum += t.pnl; return Math.round(cum); });
+  let peak = 0;
+  const dd = eq.map(v => { if (v > peak) peak = v; return peak > 0 ? Math.round((v-peak)/peak*100) : 0; });
+
+  // Equity
+  destroyChart('eq');
+  charts.eq = new Chart($('eqChart'), {
+    type:'line',
+    data:{ labels:labs, datasets:[{ data:eq, fill:true, backgroundColor:c.gFill, borderColor:c.green, borderWidth:2, pointRadius:2, tension:0.35 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false} }, scales: scaleOpts(v=>'$'+v.toLocaleString()) }
+  });
+
+  // Win/loss doughnut
+  const W = filtered.filter(t=>t.pnl>0).length, L = filtered.filter(t=>t.pnl<=0).length;
+  destroyChart('wl');
+  charts.wl = new Chart($('wlChart'), {
+    type:'doughnut',
+    data:{ labels:['Wins','Losses'], datasets:[{ data:[W,L], backgroundColor:['#639922','#E24B4A'], borderWidth:0, hoverOffset:4 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false} }, cutout:'65%' }
+  });
+  $('wlLeg').innerHTML = `
+    <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:#639922;display:inline-block;"></span>Wins ${W}</span>
+    <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:#E24B4A;display:inline-block;"></span>Losses ${L}</span>`;
+
+  // Asset P&L
+  const types = ['Stock','Crypto','Forex'], tcols = ['#378ADD','#7F77DD','#BA7517'];
+  const tPnl  = types.map(tp => Math.round(filtered.filter(t=>t.type===tp).reduce((a,t)=>a+t.pnl,0)));
+  destroyChart('asset');
+  charts.asset = new Chart($('assetChart'), {
+    type:'bar',
+    data:{ labels:types, datasets:[{ data:tPnl, backgroundColor:tPnl.map(v=>v>=0?c.green:c.red), borderRadius:5 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{ x:{grid:{color:c.grid},ticks:{color:c.tick,font:{size:11}}}, y:{grid:{color:c.grid},ticks:{color:c.tick,font:{size:10},callback:v=>(v>=0?'+':'')+v.toLocaleString()}} } }
+  });
+
+  // Monthly P&L
+  const months = {};
+  filtered.forEach(t => { const m=t.date.slice(0,7); months[m]=(months[m]||0)+t.pnl; });
+  const mk = Object.keys(months).sort(), mv = mk.map(k=>Math.round(months[k]));
+  destroyChart('month');
+  charts.month = new Chart($('monthChart'), {
+    type:'bar',
+    data:{ labels:mk.map(k=>k.slice(5)), datasets:[{ data:mv, backgroundColor:mv.map(v=>v>=0?c.green:c.red), borderRadius:5 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{ x:{grid:{color:c.grid},ticks:{color:c.tick,font:{size:10},autoSkip:true,maxRotation:35}}, y:{grid:{color:c.grid},ticks:{color:c.tick,font:{size:10},callback:v=>(v>=0?'+':'')+v.toLocaleString()}} } }
+  });
+
+  // Win rate by type (progress bars)
+  const tWR = types.map(tp => { const ts=filtered.filter(t=>t.type===tp); return ts.length?Math.round(ts.filter(t=>t.pnl>0).length/ts.length*100):0; });
+  $('wrRows').innerHTML = types.map((tp,i)=>`
+    <div class="perf-row">
+      <span class="perf-label">${tp}</span>
+      <div class="perf-bar-bg"><div class="perf-bar-fill" style="width:${tWR[i]}%;background:${tcols[i]};"></div></div>
+      <span class="perf-val">${tWR[i]}%</span>
+    </div>`).join('');
+
+  // Drawdown
+  destroyChart('dd');
+  charts.dd = new Chart($('ddChart'), {
+    type:'line',
+    data:{ labels:labs, datasets:[{ data:dd, fill:true, backgroundColor:c.rFill, borderColor:c.red, borderWidth:1.5, pointRadius:0, tension:0.3 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales: scaleOpts(v=>v+'%') }
+  });
+
+  // P&L distribution
+  const bkts = { '< -$200':0, '-$200–$0':0, '$0–$200':0, '$200–$500':0, '> $500':0 };
+  filtered.forEach(t => {
+    if      (t.pnl < -200) bkts['< -$200']++;
+    else if (t.pnl <    0) bkts['-$200–$0']++;
+    else if (t.pnl <  200) bkts['$0–$200']++;
+    else if (t.pnl <  500) bkts['$200–$500']++;
+    else                   bkts['> $500']++;
+  });
+  destroyChart('dist');
+  charts.dist = new Chart($('distChart'), {
+    type:'bar',
+    data:{ labels:Object.keys(bkts), datasets:[{ data:Object.values(bkts), backgroundColor:['#E24B4A','#F09595','#9FE1CB','#5DCAA5','#1D9E75'], borderRadius:5 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{ x:{grid:{color:c.grid},ticks:{color:c.tick,font:{size:9},maxRotation:20}}, y:{grid:{color:c.grid},ticks:{color:c.tick,stepSize:1,font:{size:10}}} } }
+  });
+}
+
+// ═══════════════════════════════════
+//  RENDER ALL
+// ═══════════════════════════════════
+function renderAll() {
+  renderMetrics();
+  renderTable();
+  renderJournal();
+  renderStreak();
+  renderRatios();
+  buildCharts();
+}
+
+// ═══════════════════════════════════
+//  TAB SWITCH
+// ═══════════════════════════════════
+function switchTab(tab) {
+  ['dashboard','trades','stats','journal'].forEach((t,i) => {
+    $('tab-'+t).classList.toggle('active', t===tab);
+    document.querySelectorAll('.tab-btn')[i].classList.toggle('active', t===tab);
+  });
+}
+
+// ═══════════════════════════════════
+//  ADD TRADE MODAL
+// ═══════════════════════════════════
+function openModal() {
+  $('m-date').value = new Date().toISOString().slice(0,10);
+  ['m-sym','m-entry','m-exit','m-size','m-pnl','m-notes'].forEach(id => $(id).value='');
+  $('modal').style.display='flex';
+}
+function closeModal() { $('modal').style.display='none'; }
+
+function saveTrade() {
+  const sym = $('m-sym').value.trim().toUpperCase();
+  if (!sym) { alert('Please enter a symbol.'); return; }
+  const en  = parseFloat($('m-entry').value);
+  const ex  = parseFloat($('m-exit').value);
+  const sz  = parseFloat($('m-size').value);
+  const dir = $('m-dir').value;
+  let pnl   = parseFloat($('m-pnl').value);
+  if (isNaN(pnl) && !isNaN(en) && !isNaN(ex) && !isNaN(sz)) {
+    pnl = Math.round((dir==='Long' ? (ex-en) : (en-ex)) * sz * 100) / 100;
+  }
+  if (isNaN(pnl)) { alert('Enter a P&L value or fill in entry, exit, and size for auto-calculation.'); return; }
+  trades.push({
+    date: $('m-date').value, symbol: sym,
+    type: $('m-type').value, dir,
+    entry: isNaN(en)?0:en, exit: isNaN(ex)?0:ex,
+    size: isNaN(sz)?0:sz, pnl,
+    notes: $('m-notes').value.trim()
+  });
+  closeModal();
+  applyFilters();
+}
+
+$('modal').addEventListener('click', e => { if (e.target===$('modal')) closeModal(); });
+
+// ═══════════════════════════════════
+//  CSV IMPORT
+// ═══════════════════════════════════
+function openCSV() {
+  $('csvInput').value=''; $('csvPreview').innerHTML=''; $('csvStatus').innerHTML='';
+  $('importBtn').style.display='none';
+  $('fileName').textContent='No file chosen';
+  $('csvFileInput').value='';
+  $('csvModal').style.display='flex';
+}
+function closeCSV() { $('csvModal').style.display='none'; }
+
+function handleFileUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  $('fileName').textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    $('csvInput').value = e.target.result;
+    previewCSV();
+  };
+  reader.onerror = function() {
+    $('csvStatus').innerHTML = '<div class="status-err">Could not read file. Please try again.</div>';
+  };
+  reader.readAsText(file);
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/).filter(l=>l.trim());
+  if (lines.length < 2) return null;
+  const delim = lines[0].includes('\t') ? '\t' : ',';
+  const headers = lines[0].split(delim).map(h=>h.trim().toLowerCase().replace(/[^a-z]/g,''));
+  const rows = lines.slice(1).map(l=>l.split(delim).map(c=>c.trim().replace(/^"|"$/g,'')));
+  return { headers, rows };
+}
+
+function previewCSV() {
+  const text = $('csvInput').value;
+  if (!text.trim()) { $('csvPreview').innerHTML=''; $('importBtn').style.display='none'; return; }
+  const parsed = parseCSV(text);
+  if (!parsed) { $('csvStatus').innerHTML='<div class="status-err">Could not parse. Make sure the first row is headers.</div>'; $('importBtn').style.display='none'; return; }
+  csvHeaders = parsed.headers; csvRows = parsed.rows;
+  const preview = parsed.rows.slice(0,5);
+  $('csvPreview').innerHTML = `<div class="csv-preview-wrap"><table class="csv-table">
+    <thead><tr>${csvHeaders.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${preview.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table></div>`;
+  $('csvStatus').innerHTML = `<div class="status-ok">Found ${parsed.rows.length} data rows — ready to import.</div>`;
+  $('importBtn').style.display='inline-block';
+}
+
+function importCSV() {
+  const aliases = {
+    date:  ['date','time','datetime','tradedate'],
+    symbol:['symbol','ticker','instrument','asset','pair'],
+    type:  ['type','assettype','market','class'],
+    dir:   ['direction','side','action'],
+    entry: ['entry','entryprice','buyprice','open'],
+    exit:  ['exit','exitprice','sellprice','close'],
+    size:  ['size','qty','quantity','contracts','shares','units'],
+    pnl:   ['pnl','profit','gainloss','pl','net','return'],
+    notes: ['notes','note','comment','comments','description'],
+  };
+  const cols = {};
+  Object.entries(aliases).forEach(([key, list]) => {
+    cols[key] = list.reduce((found, a) => {
+      if (found >= 0) return found;
+      return csvHeaders.findIndex(h => h === a || h.includes(a));
+    }, -1);
+  });
+  const get = (row,k) => cols[k]>=0 ? (row[cols[k]]||'') : '';
+  const newTrades = [], errs = [];
+  csvRows.forEach((row, i) => {
+    const date = get(row,'date'), sym = get(row,'symbol').toUpperCase();
+    const pnlRaw = parseFloat(get(row,'pnl'));
+    if (!date || !sym) { errs.push(`Row ${i+2}: missing date or symbol`); return; }
+    if (isNaN(pnlRaw)) { errs.push(`Row ${i+2}: invalid P&L`); return; }
+    const en=parseFloat(get(row,'entry')), ex=parseFloat(get(row,'exit')), sz=parseFloat(get(row,'size'));
+    const rawType = get(row,'type').toLowerCase();
+    const type = rawType.includes('crypto')||rawType.includes('btc')||rawType.includes('eth') ? 'Crypto'
+               : rawType.includes('forex')||rawType.includes('fx')||rawType.includes('currency') ? 'Forex' : 'Stock';
+    const rawDir = get(row,'dir').toLowerCase();
+    const dir = rawDir.includes('sell')||rawDir.includes('short') ? 'Short' : 'Long';
+    newTrades.push({ date, symbol:sym, type, dir, entry:isNaN(en)?0:en, exit:isNaN(ex)?0:ex, size:isNaN(sz)?0:sz, pnl:pnlRaw, notes:get(row,'notes') });
+  });
+  if (newTrades.length) {
+    trades.push(...newTrades);
+    closeCSV();
+    applyFilters();
+    setTimeout(() => alert(`✓ Imported ${newTrades.length} trade${newTrades.length!==1?'s':''}!` + (errs.length ? `\n${errs.length} rows skipped.` : '')), 100);
+  } else {
+    $('csvStatus').innerHTML = `<div class="status-err">No valid trades found. ${errs[0]||''}</div>`;
+  }
+}
+
+$('csvModal').addEventListener('click', e => { if(e.target===$('csvModal')) closeCSV(); });
+
+// ═══════════════════════════════════
+//  INIT
+// ═══════════════════════════════════
+applyFilters();
+</script>
+</body>
+</html>

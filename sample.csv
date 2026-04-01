@@ -1,0 +1,11 @@
+date,symbol,type,direction,entry,exit,size,pnl,notes
+2025-01-08,AMD,Stock,Long,142.50,158.30,10,158.00,Breakout above resistance — clean setup
+2025-01-15,BTC,Crypto,Long,94200,98500,0.5,2150.00,Momentum continuation after consolidation
+2025-01-22,EUR/USD,Forex,Short,1.0850,1.0780,10000,70.00,Range fade at key level
+2025-01-29,NVDA,Stock,Long,118.40,124.10,15,85.50,Earnings run-up trade
+2025-02-05,ETH,Crypto,Long,3200,3480,1,280.00,Support bounce with volume
+2025-02-12,AMD,Stock,Short,162.00,155.50,10,65.00,Overextended — fade the spike
+2025-02-19,GBP/USD,Forex,Long,1.2620,1.2580,5000,-20.00,Stopped out — news event
+2025-02-26,QQQ,Stock,Long,510.00,524.50,5,72.50,Index trend follow
+2025-03-05,BTC,Crypto,Short,98000,94500,0.3,-1050.00,Wrong read — reversed quickly
+2025-03-12,NVDA,Stock,Long,125.00,136.20,12,134.40,Breakout retest entry
